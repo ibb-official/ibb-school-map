@@ -226,12 +226,35 @@ export function createFloor(building: Building, level: number) {
     box(side * (half - 0.24), 0.08, 0, 0.04, 2.34, 2, 0x92a4a1);
     box(side * (half - 0.28), 0.08, 0, 0.03, 2.34, 0.035, steel);
   }
+  const finishes = new Map<number, string>([
+    [0xb4aa98, "plaza_tile"],
+    [wood, "wood"],
+    [white, "stucco"],
+  ]);
   for (const [color, items] of batches) {
     const mat = new T.MeshStandardMaterial({
       color,
       roughness: color === steel ? 0.34 : 0.74,
       metalness: color === steel ? 0.35 : 0,
     });
+    const folder = finishes.get(color);
+    if (folder && typeof document !== "undefined") {
+      const loader = new T.TextureLoader();
+      const map = loader.load("/textures/pbr/" + folder + "/albedo.webp");
+      map.colorSpace = T.SRGBColorSpace;
+      const normal = loader.load("/textures/pbr/" + folder + "/normal.webp");
+      for (const tex of [map, normal]) {
+        tex.wrapS = tex.wrapT = T.RepeatWrapping;
+        if (folder === "plaza_tile") tex.repeat.set(length / 3, 6);
+        if (folder === "stucco") tex.repeat.set(3, 1);
+      }
+      mat.map = map;
+      mat.normalMap = normal;
+      mat.normalScale.setScalar(0.38);
+      mat.color
+        .lerp(new T.Color(0xffffff), 0.6)
+        .multiplyScalar(folder === "plaza_tile" ? 2.4 : 1.42);
+    }
     if (color === glass || color === lamps) {
       mat.emissive.setHex(color);
       mat.emissiveIntensity = color === glass ? 1.15 : 2.75;
@@ -246,6 +269,35 @@ export function createFloor(building: Building, level: number) {
     const light = new T.PointLight(0xffefd2, 24, 14, 1.6);
     light.position.set(s * half * 0.48, 3.1, 0);
     scene.add(light);
+  }
+  // Soft contact under furnishings without a separate shadow map per room.
+  if (typeof document !== "undefined") {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 384;
+    const ctx = canvas.getContext("2d")!;
+    ctx.scale(512 / length, 384 / 18);
+    ctx.translate(length / 2, 9);
+    ctx.fillStyle = "rgba(26,19,11,.24)";
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = "rgba(25,16,12,.9)";
+    for (const object of solids.children) {
+      const m = object.matrix.elements;
+      if (m[13] < 2 && (m[5] > 0.2 || m[13] > 0.4)) {
+        ctx.fillRect(m[12] - m[0] / 2, m[14] - m[10] / 2, m[0], m[10]);
+      }
+    }
+    const plane = new T.Mesh(
+      new T.PlaneGeometry(length, 18),
+      new T.MeshBasicMaterial({
+        map: new T.CanvasTexture(canvas),
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.y = 0.006;
+    scene.add(plane);
   }
   const mainLight = new T.DirectionalLight(0xfff4de, 1.25);
   mainLight.position.set(-5, 8, 6);

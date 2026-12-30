@@ -40,6 +40,7 @@ export class Soundscape {
     weather: WeatherMode,
     campus: CampusId,
     indoor: boolean,
+    impact: number,
   ) {
     const ctx = this.context;
     if (!ctx || !this.noise || !this.breeze || !this.gain) return;
@@ -62,9 +63,11 @@ export class Soundscape {
     );
     const d = pos.distanceTo(this.previous);
     this.previous.copy(pos);
-    if (!walking || d > 1) return;
-    this.stride += d;
-    if (this.stride < 0.77) return;
+    if (!impact) {
+      if (!walking || d > 1) return;
+      this.stride += d;
+      if (this.stride < 0.77) return;
+    }
     this.stride = 0;
     const soft =
       !indoor &&
@@ -75,16 +78,23 @@ export class Soundscape {
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value =
-      (soft ? 310 : indoor ? 900 : 1250) * (1 + Math.random() * 0.15);
+      (impact ? 480 : soft ? 310 : indoor ? 900 : 1250) *
+      (1 + Math.random() * 0.15);
     const amp = ctx.createGain();
     amp.gain.setValueAtTime(0.0001, now);
-    amp.gain.exponentialRampToValueAtTime(0.23, now + 0.008);
-    amp.gain.exponentialRampToValueAtTime(0.0001, now + (soft ? 0.16 : 0.105));
+    amp.gain.exponentialRampToValueAtTime(
+      impact ? Math.min(0.7, 0.15 + impact * 0.1) : 0.23,
+      now + 0.008,
+    );
+    amp.gain.exponentialRampToValueAtTime(
+      0.0001,
+      now + (impact ? 0.21 : soft ? 0.16 : 0.105),
+    );
     const pan = ctx.createStereoPanner();
-    pan.pan.value = this.left ? -0.17 : 0.17;
+    pan.pan.value = impact ? 0 : this.left ? -0.17 : 0.17;
     this.left = !this.left;
     buffer.connect(filter).connect(amp).connect(pan).connect(ctx.destination);
-    buffer.start(now, Math.random() * 2, 0.18);
+    buffer.start(now, Math.random() * 2, impact ? 0.23 : 0.18);
   }
   pause() {
     void this.context?.suspend();

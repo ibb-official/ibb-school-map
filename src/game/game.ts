@@ -1,5 +1,5 @@
 import * as T from "three";
-import { loadWorld, groundLight, cascades } from "./world";
+import { loadWorld, groundLight, cascades, finishFacades } from "./world";
 import type { CampusId, QualityTier, WeatherMode } from "@/data/types";
 import { CAMPUSES } from "@/data/campuses";
 import { CAMPUS_LIGHTS } from "@/data/campusLights";
@@ -11,6 +11,7 @@ import { AtmosphereSkySystem } from "@/scene/atmosphereSky";
 import { PBRMaterialSystem } from "@/scene/pbrMaterialSystem";
 import { computeSolarAtmosphere } from "@/scene/sunAstronomy";
 import { Soundscape } from "./sound";
+import { canopy } from "./canopy";
 import { landscape } from "./landscape";
 import { Controls, Mode } from "./controls";
 import { collisionGeometry, createMotor, Player } from "./physics";
@@ -150,8 +151,11 @@ export async function startGame(
     );
     cleanup.push(() => materials.dispose());
     const buckets = materials.upgradeLoadedScene(root);
+    finishFacades(root, quality);
     const garden = landscape(campus, quality);
-    scene.add(garden.root);
+    const leaves = canopy(root, quality);
+    cleanup.push(() => leaves.dispose());
+    scene.add(garden.root, leaves.group);
     const atlas = gl
       ? await groundLight(root, campus, signal, gl, wasm, high)
       : null;
@@ -191,7 +195,14 @@ export async function startGame(
       : null;
     if (post) cleanup.push(() => post.dispose());
     const shadows = high
-      ? cascades(scene, scene, camera, lights.sunLight, quality)
+      ? cascades(
+          scene,
+          scene,
+          camera,
+          lights.sunLight,
+          quality,
+          leaves.material,
+        )
       : null;
     if (shadows) cleanup.push(() => shadows.dispose());
     const observer = new ResizeObserver(() => {
@@ -240,7 +251,11 @@ export async function startGame(
       inside?.dispose();
       inside = { scene: floor.scene, title: floor.title, dispose };
       player.motor = indoorMotor;
-      controls.spawn({ name: floor.title, feet: [0, 0.05, 0], yaw: 0 });
+      controls.spawn({
+        name: floor.title,
+        feet: [0, 0.05, 0],
+        yaw: Math.PI / 2 - 0.19,
+      });
     }
     let index = 0;
     function spawn(i: number) {
@@ -290,6 +305,7 @@ export async function startGame(
           }
         } else {
           controls.update(dt);
+          const impact = player.takeImpact();
           if (options.sound)
             audio.update(
               player.feet,
@@ -297,6 +313,7 @@ export async function startGame(
               options.weather,
               campus,
               !!inside,
+              impact,
             );
           if (
             player.feet.y < -1.5 ||
@@ -309,6 +326,7 @@ export async function startGame(
         fog.color.copy(sample.fogColor);
         fog.density = sample.fogDensity;
         garden.update(camera);
+        if (!inside) leaves.update(camera);
         sky.domeMesh.position.copy(camera.position);
         sky.update(sample, weatherShade[options.weather], elapsed, scene);
         materials.tick(
@@ -377,7 +395,7 @@ export async function startGame(
             mode: controls.mode,
             fps: Math.round((frames * 1000) / (now - report)),
             calls: renderer.info.render.calls,
-            motor: motor.name + (gpu ? " · GPU 预览" : ""),
+            motor: player.motor.name + (gpu ? " · GPU 预览" : ""),
             area: inside?.title ?? nearest.shortName,
             near: inside
               ? "floor"

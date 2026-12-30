@@ -62,7 +62,19 @@ try {
       .locator("code")
       .filter({ hasText: fallback ? "BVH" : "Rapier" })
       .waitFor();
-    await page.keyboard.press("Escape");
+    if (fallback) {
+      const run = page.getByRole("button", { name: "跑", exact: true });
+      await run.tap();
+      assert.equal(await run.getAttribute("aria-pressed"), "true");
+      await page.getByRole("button", { name: "暂停探索" }).tap();
+    } else {
+      await page.keyboard.down("Shift");
+      await page.keyboard.down("w");
+      await page.keyboard.press("Space");
+      await page.keyboard.up("w");
+      await page.keyboard.up("Shift");
+      await page.keyboard.press("Escape");
+    }
     await click("虚构室内");
     await page
       .locator(".console .row")

@@ -44,6 +44,45 @@ export async function loadWorld(
   return { wasm, gltf: await loader.loadAsync(url, onProgress) };
 }
 
+// The gate lane has plain unwrapped render in the source model. Project its
+// plaster in metres so the detail remains consistent on short and long walls.
+export function finishFacades(root: T.Object3D, quality: QualityTier) {
+  const loader = new T.TextureLoader();
+  const seen = new Set<T.MeshStandardMaterial>();
+  root.traverse((o) => {
+    if (!(o instanceof T.Mesh) || !o.material.isMeshStandardMaterial) return;
+    const mat: T.MeshStandardMaterial = o.material;
+    if (mat.name !== "Mat_WallGreyRender") return;
+    const { position, normal } = o.geometry.attributes;
+    const uv = new Float32Array(position.count * 2);
+    const n = new T.Vector3(),
+      v = new T.Vector3(),
+      normalMatrix = new T.Matrix3().getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+      n.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix);
+      uv[2 * i] = (Math.abs(n.x) > 0.7 ? v.z : v.x) / 2;
+      uv[2 * i + 1] = (Math.abs(n.y) > 0.7 ? v.z : v.y) / 2;
+    }
+    o.geometry.setAttribute("uv", new T.BufferAttribute(uv, 2));
+    if (seen.has(mat)) return;
+    seen.add(mat);
+    function plaster(name: string) {
+      const texture = loader.load("/textures/pbr/stucco/" + name + ".webp");
+      texture.wrapS = texture.wrapT = T.RepeatWrapping;
+      texture.anisotropy = quality === "low" ? 1 : 4;
+      return texture;
+    }
+    mat.color.setHex(0xeceff1);
+    mat.map = plaster("albedo");
+    mat.map.colorSpace = T.SRGBColorSpace;
+    if (quality !== "low") {
+      mat.normalMap = plaster("normal");
+      mat.normalScale.setScalar(0.54);
+    }
+  });
+}
+
 // Project the static sky atlas onto the ground, never onto roofs or raised floors.
 export async function groundLight(
   root: T.Object3D,
@@ -70,9 +109,10 @@ export async function groundLight(
   root.traverse((o) => {
     if (
       !(o instanceof T.Mesh) ||
-      !o.material.name.startsWith("Mat_PBR_") ||
+      (!o.material.name.startsWith("Mat_PBR_") &&
+        o.material.name !== "Mat_WallGreyRender") ||
       !o.material.name.match(
-        /Tile|Asphalt|Track|Court|Grass|Brick|Slate|Qingzhuan|Stucco|GreyRib/,
+        /Tile|Asphalt|Track|Court|Grass|Brick|Slate|Qingzhuan|Stucco|GreyRib|WallGreyRender/,
       )
     )
       return;
@@ -142,6 +182,7 @@ export function cascades(
   camera: T.PerspectiveCamera,
   sun: T.DirectionalLight,
   quality: QualityTier,
+  leafMaterial: T.MeshStandardMaterial,
 ) {
   const chunks = {
     lights_fragment_begin: T.ShaderChunk.lights_fragment_begin,
@@ -164,14 +205,8 @@ export function cascades(
     },
   });
   sun.visible = false;
-  root.traverse((o) => {
-    if (
-      !(o instanceof T.Mesh) ||
-      !o.material.isMeshStandardMaterial ||
-      csm.shaders.has(o.material)
-    )
-      return;
-    const mat: T.MeshStandardMaterial = o.material;
+  function setupMaterial(mat: T.MeshStandardMaterial) {
+    if (csm.shaders.has(mat)) return;
     const custom = mat.onBeforeCompile,
       key = mat.customProgramCacheKey();
     csm.setupMaterial(mat);
@@ -181,6 +216,11 @@ export function cascades(
       custom.call(mat, s, r);
       setup.call(mat, s, r);
     };
+  }
+  setupMaterial(leafMaterial);
+  root.traverse((o) => {
+    if (o instanceof T.Mesh && o.material.isMeshStandardMaterial)
+      setupMaterial(o.material);
   });
   return {
     resize: () => csm.updateFrustums(),

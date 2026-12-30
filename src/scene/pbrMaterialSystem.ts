@@ -431,9 +431,9 @@ function createContextParallaxWindowMaterial(
 ): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     name: "Mat_Context_Window",
-    color: new THREE.Color(0x88a2bc),
-    roughness: 0.12,
-    metalness: 0.15,
+    color: new THREE.Color(0x435768),
+    roughness: 0.19,
+    metalness: 0.42,
     envMapIntensity: 1.25,
   });
 
@@ -498,6 +498,12 @@ function createContextParallaxWindowMaterial(
         float rowIdx = floor(fract(rnd * 29.3) * 4.0);
         vec2 atlasUv = (vec2(colIdx, rowIdx) + roomUv) * 0.25;
         vec3 roomCol = texture2D(uInteriorAtlas, atlasUv).rgb;
+
+        vec2 edge = min(localUv, 1.0-localUv);
+        vec2 frame = smoothstep(vec2(.012), vec2(.012)+fwidth(winCoord),edge);
+        float openPane = frame.x*frame.y*smoothstep(0.006,.006+fwidth(winCoord.x),abs(localUv.x-.5));
+        diffuseColor.rgb = mix(vec3(.045),diffuseColor.rgb*(.43+.4*rnd)+roomCol*.19,openPane);
+        roomCol *= openPane;
 
         float litThreshold = mix(0.95, 0.36, uNightFactor);
         float isLit = smoothstep(litThreshold, litThreshold + 0.08, rnd) * smoothstep(0.08, 0.65, uNightFactor);

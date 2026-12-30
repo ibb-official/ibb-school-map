@@ -170,7 +170,13 @@ function bvhMotor(geo: BufferGeometry): Motor {
           const dist = t.closestPointToSegment(line, hit, point);
           if (dist >= radius || dist < 1e-8) return;
           normal.subVectors(point, hit).divideScalar(dist);
+          // Resolve steep curb edges horizontally. Otherwise walking into a wall
+          // can repeatedly push the capsule upward and trigger false landings.
           if (normal.y > 0.7) floor = true;
+          else if (normal.y > 0) {
+            normal.y = 0;
+            normal.multiplyScalar(1 / normal.lengthSq());
+          }
           const push = radius - dist + 0.00001;
           line.start.addScaledVector(normal, push);
           line.end.addScaledVector(normal, push);
@@ -224,11 +230,20 @@ export class Player {
   height = standing;
   grounded = false;
   velocity = 0;
+  private contact = false;
+  private impactSpeed = 0;
+  takeImpact() {
+    const speed = this.impactSpeed;
+    this.impactSpeed = 0;
+    return speed;
+  }
   private readonly delta = new Vector3();
   private readonly trial = new Vector3();
   constructor(public motor: Motor) {}
   warp(x: number, y: number, z: number) {
     this.feet.set(x, y, z);
+    this.contact = false;
+    this.impactSpeed = 0;
     this.velocity = 0;
     this.grounded = false;
     this.height = standing;
@@ -244,12 +259,23 @@ export class Player {
     }
     if (jump && this.grounded) this.velocity = 3.05;
     this.velocity = Math.max(-25, this.velocity - 9.81 * tick);
-    const y = this.feet.y;
+    const { x: beforeX, y, z: beforeZ } = this.feet;
+    const airborne = !this.grounded;
     this.grounded = this.motor.move(
       this.feet,
       this.delta.set(x * tick, this.velocity * tick, z * tick),
       this.height,
     );
+    // Only sound the initial contact, even while the key is held against a wall.
+    const lost = Math.hypot(
+      x - (this.feet.x - beforeX) / tick,
+      z - (this.feet.z - beforeZ) / tick,
+    );
+    if (!this.contact && lost > 1.25 && Math.hypot(x, z) > 1.25)
+      this.impactSpeed = Math.max(this.impactSpeed, lost);
+    this.contact = lost > 0.55;
+    if (airborne && this.grounded && this.velocity < -2.1)
+      this.impactSpeed = Math.max(this.impactSpeed, -this.velocity);
     if (
       (this.grounded && this.velocity < 0) ||
       (this.velocity > 0 && this.feet.y - y < 0.4 * this.velocity * tick)
