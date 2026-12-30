@@ -4493,7 +4493,7 @@ def main() -> None:
     if node_bin and opt_script.exists():
         if enhanced_targets:
             try:
-                subprocess.run([node_bin, str(opt_script), *enhanced_targets], check=True)
+                subprocess.run([node_bin, str(opt_script), "--preserve-positions", *enhanced_targets], check=True)
             except Exception as exc:
                 print(f"[warn] optimize_glb (enhanced) skipped: {exc}")
         if classic_targets:

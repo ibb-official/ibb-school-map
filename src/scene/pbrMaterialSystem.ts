@@ -332,8 +332,14 @@ function injectWeatherSurfaceShader(
           float wetPorosity = mix(0.68, 0.52, upMask);
           diffuseColor.rgb *= mix(1.0, wetPorosity + 0.14 * cNoise.g, uWetness);
         }
-        float baseAO = smoothstep(0.0, 1.4, vCampusWorldPos.y);
-        diffuseColor.rgb *= mix(0.94 + 0.04 * cNoise.b, 1.0, baseAO);
+        // Stable world-space variation across tiles, facade joints and wall bases.
+        vec2 detailUV = vCampusWorldPos.xz + vCampusWorldPos.y * vec2(0.64, 0.83);
+        vec3 grain = texture2D(uPuddleNoise, detailUV * 0.38).rgb;
+        float baseAO = smoothstep(0.0, 0.76 + cNoise.r * 0.8, vCampusWorldPos.y);
+        float soil = (1.0 - baseAO) * (1.0 - upMask) * (0.14 + grain.r * 0.26);
+        diffuseColor.rgb *= 0.87 + 0.15 * cNoise.b + 0.095 * grain.g;
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.57,0.48,0.39), soil);
+        diffuseColor.rgb *= 1.0 - 0.17 * (1.0 - baseAO) * (1.0 - upMask);
         diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.94));
         if (uSnow > 0.01 && uSnowWeight > 0.01) {
           float snowMask = smoothstep(0.42, 0.78, vCampusWorldNorm.y + (cNoise.r - 0.5) * 0.25) * uSnow * uSnowWeight;
@@ -368,9 +374,11 @@ function injectFoliageShader(
   mat: THREE.MeshStandardMaterial,
   shared: GlobalShaderUniforms
 ): void {
-  mat.customProgramCacheKey = () => "campus_foliage_static_snow_v2";
+  mat.customProgramCacheKey = () => "campus_foliage_breeze_v3";
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSnow = shared.uSnow;
+    shader.uniforms.uTime = shared.uTime;
+    shader.uniforms.uWindStrength = shared.uWindStrength;
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -378,8 +386,15 @@ function injectFoliageShader(
         /* glsl */ `
         #include <common>
         varying vec3 vFoliageWorldNorm;
+        uniform float uTime;
+        uniform float uWindStrength;
         `
-      )
+      ).replace("#include <begin_vertex>",`
+        #include <begin_vertex>
+        vec3 wp = (modelMatrix * vec4(position,1.)).xyz;
+        float wave = sin(uTime*1.4 + dot(wp.xz,vec2(.48,.67))) + .33*sin(uTime*3.8+wp.y*4.);
+        transformed.x += wave * smoothstep(.25,5.,wp.y) * .048 * uWindStrength / max(length(modelMatrix[0].xyz),.001);
+      `)
       .replace(
         "#include <worldpos_vertex>",
         /* glsl */ `
@@ -511,8 +526,8 @@ export class PBRMaterialSystem {
   private readonly usePhysicalShaders: boolean;
   public readonly sharedUniforms: GlobalShaderUniforms;
 
-  constructor(renderer: THREE.WebGLRenderer, quality: QualityTier) {
-    const hwMaxAniso = renderer.capabilities.getMaxAnisotropy();
+  constructor(renderer: THREE.WebGLRenderer | number, quality: QualityTier) {
+    const hwMaxAniso = typeof renderer === "number" ? renderer : renderer.capabilities.getMaxAnisotropy();
     const anisoCap =
       quality === "low" ? 1 : quality === "medium" ? 4 : quality === "high" ? 8 : hwMaxAniso;
     this.maxAnisotropy = Math.min(anisoCap, hwMaxAniso);
@@ -586,6 +601,7 @@ export class PBRMaterialSystem {
       }
 
       const stdOrig = orig as THREE.MeshStandardMaterial;
+      if (name === "Mat_YellowHatch") stdOrig.color.set("#ec9c32");
 
       // 1. Semantic photogrammetry PBR surfaces (strictly gated by quality tier)
       const pbrSpec = PBR_MATERIAL_MAP[name];

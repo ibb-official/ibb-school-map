@@ -6,6 +6,10 @@ on:
       - main
     paths:
       - 'src/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'Dockerfile'
+      - '.dockerignore'
       - 'public/**'
       - 'package.json'
       - 'package-lock.json'
@@ -38,5 +42,18 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      - name: Run Next.js Build
-        run: npm run build
+      - name: Test real campus geometry and fictional floors
+        run: npm test
+
+      - name: Run Next.js Build in production Dockerfile
+        run: docker build -t campus-explorer:pr .
+
+      - name: Test container and browser controls
+        timeout-minutes: 8
+        run: |
+          docker run --rm -d --name school-smoke -p 127.0.0.1:3466:3000 campus-explorer:pr
+          trap 'docker logs school-smoke; docker stop school-smoke' EXIT
+          for route in / /map /about /disclaimer /world/west.glb /world/east.glb /world/mineral.ktx2; do
+            curl --retry 8 --retry-all-errors -fsS "http://127.0.0.1:3466$route" -o /dev/null
+          done
+          node scripts/smoke.mjs

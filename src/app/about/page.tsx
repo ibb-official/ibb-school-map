@@ -55,7 +55,7 @@ export default function AboutPage() {
               座屋顶梁格构架、弧形大坡道与张拉膜主席台。
             </p>
             <p className="s2-body" style={{ marginBottom: 0 }}>
-              前端默认加载轻量自包含的<strong>经典普通版模型</strong>（零外部贴图与后处理负担，首屏极速流畅）；需要写实质感时，可在右上角设置中随时开启
+              首页支持第一人称漫游。室内为独立创作的虚构空间。<Link href="/map">三维总览</Link>默认加载轻量自包含的<strong>经典普通版模型</strong>（零外部贴图与后处理负担，首屏极速流畅）；需要写实质感时，可在右上角设置中随时开启
               <strong>增强版地图</strong>（按画质档位严格按需加载 Poly Haven CC0 PBR
               贴图、24 小时天光天气、N8AO 环境遮蔽与 GPU 路径追踪）。
             </p>

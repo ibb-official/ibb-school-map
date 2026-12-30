@@ -1,0 +1,380 @@
+.explorer {
+  --lime: #e4f39a;
+  --edge: clamp(28px, 6vw, 110px);
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  isolation: isolate;
+  overflow: hidden;
+  background: #17201f;
+  color: #fff;
+  font-family: var(--hud-font-sans);
+  user-select: none;
+  line-height: 1.5;
+  color-scheme: dark;
+}
+.explorer canvas,
+.explorer .shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  z-index: -2;
+}
+.explorer .shade {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(10, 19, 19, 0.9),
+      rgba(13, 23, 22, 0.66) 29%,
+      transparent 75%
+    ),
+    linear-gradient(
+      0deg,
+      #06110fc2,
+      transparent 27%,
+      transparent 78%,
+      #07171663
+    );
+  z-index: -1;
+}
+.explorer :is(button, a, select, input) {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  accent-color: var(--lime);
+}
+.explorer button {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+.explorer :disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+.explorer button:focus-visible,
+.explorer a:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+.explorer a {
+  text-decoration: none;
+}
+.explorer :is(a, button:not(:disabled)):hover {
+  color: var(--lime);
+}
+.explorer :is(header, footer) {
+  position: absolute;
+  left: var(--edge);
+  right: var(--edge);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  text-shadow: 0 1px 5px #000;
+}
+.explorer header {
+  top: max(4vh, env(safe-area-inset-top));
+}
+.explorer footer {
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  color: #ffffffd6;
+}
+.explorer .wordmark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 650;
+  letter-spacing: 1px;
+  font-size: 17px;
+}
+.explorer .wordmark svg {
+  color: var(--lime);
+}
+.explorer .wordmark small {
+  font: 11px monospace;
+  color: #d6dcd6;
+  letter-spacing: 0.02em;
+}
+.explorer .console {
+  position: absolute;
+  left: var(--edge);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(360px, 100% - 2 * var(--edge));
+  max-height: 72dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+.explorer .overline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--lime);
+  font: 600 11px/2 monospace;
+  letter-spacing: 0.18em;
+}
+.explorer .overline i {
+  width: 34px;
+  height: 1px;
+  background: currentColor;
+}
+.explorer h1,
+.explorer h2 {
+  font:
+    600 clamp(43px, 5vw, 64px)/1.2 "Songti SC",
+    "STSong",
+    "Noto Serif CJK SC",
+    serif;
+  margin: 12px 0 28px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.explorer h2 {
+  font-size: 34px;
+}
+.explorer .switch {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 25px;
+}
+.explorer .switch button {
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  padding: 4px 0 8px;
+  color: #ddd;
+  border-bottom: 2px solid transparent;
+}
+.explorer .switch button[aria-pressed="true"] {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+.explorer .primary,
+.explorer .row,
+.explorer label {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid #ffffff2b;
+  padding: 14px 4px;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+}
+.explorer .primary,
+.explorer .primary:not(:disabled):hover {
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 16px 21px;
+  background: var(--lime);
+  border-radius: 4px;
+  color: #162315;
+  font-size: 18px;
+  font-weight: 650;
+  overflow: hidden;
+}
+.explorer .primary:not(:disabled):hover {
+  background: #f1ffc0;
+}
+.explorer .primary em {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: #567445;
+}
+.explorer .row svg {
+  color: #e7ecd8;
+}
+.explorer .row :is(kbd, svg:last-child:not(:first-child)) {
+  margin-left: auto;
+}
+.explorer kbd {
+  font: 13px monospace;
+  color: #ecf0df;
+  border: 1px solid #ffffff70;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.explorer .back {
+  font-size: 14px;
+  margin: 8px 0 15px;
+}
+.explorer p {
+  font-size: 14px;
+  line-height: 1.9;
+  user-select: text;
+}
+.explorer label {
+  justify-content: space-between;
+}
+.explorer select {
+  border: 1px solid #fff6;
+  border-radius: 5px;
+  padding: 4px 10px;
+  background: #19231e;
+}
+.explorer.playing {
+  touch-action: none;
+  text-shadow:
+    0 1px 7px #000,
+    0 0 2px #000;
+}
+.explorer.playing :is(button, code) {
+  background: #111b1db3;
+  backdrop-filter: blur(8px);
+  border-radius: 40px;
+  border: 1px solid #ffffff47;
+  padding: 10px 16px;
+}
+.explorer .pause {
+  position: absolute;
+  right: 24px;
+  top: max(24px, env(safe-area-inset-top));
+  display: flex;
+}
+.explorer .location {
+  position: absolute;
+  top: max(24px, env(safe-area-inset-top));
+  left: 24px;
+  display: grid;
+  gap: 4px;
+  pointer-events: none;
+}
+.explorer .location strong {
+  font-size: 20px;
+  letter-spacing: 0.09em;
+}
+.explorer .compass,
+.explorer .prompt,
+.explorer .reticle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.explorer .compass {
+  top: max(30px, env(safe-area-inset-top));
+  letter-spacing: 0.06em;
+  font: 600 14px monospace;
+  white-space: nowrap;
+}
+.explorer .reticle {
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 4px #000;
+}
+.explorer .prompt {
+  pointer-events: auto;
+  bottom: 22%;
+  font-size: 14px;
+}
+.explorer .hint {
+  position: absolute;
+  right: 30px;
+  bottom: 30px;
+  font-size: 13px;
+  pointer-events: none;
+}
+.explorer code {
+  position: absolute;
+  top: 102px;
+  left: 22px;
+  font-size: 11px;
+}
+.explorer.playing .stick {
+  position: absolute;
+  bottom: 8%;
+  left: 7%;
+  width: 108px;
+  height: 108px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  border-radius: 100%;
+  background: #12231f55;
+}
+.explorer .stick::before {
+  content: "";
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  background: #ffffffe3;
+  transform: var(--stick);
+}
+.explorer .actions {
+  position: absolute;
+  right: 6%;
+  bottom: 10%;
+  display: flex;
+  gap: 12px;
+}
+.explorer .actions button {
+  width: 56px;
+  height: 56px;
+  touch-action: none;
+}
+.explorer .actions button[aria-pressed="true"] {
+  color: var(--lime);
+}
+@media (max-width: 650px) {
+  .explorer .shade {
+    background: linear-gradient(0deg, #07110fee 3%, #0a1915b0 57%, #10161455);
+  }
+  .explorer .console {
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .explorer .compass {
+    top: 86px;
+  }
+  .explorer footer {
+    font-size: 11px;
+  }
+  .explorer .wordmark {
+    font-size: 14px;
+  }
+  .explorer h1 {
+    font-size: clamp(36px, 10vw, 50px);
+  }
+  .explorer .prompt {
+    bottom: 32%;
+  }
+}
+@media (max-height: 710px) {
+  .explorer .row,
+  .explorer label {
+    padding-block: 8px;
+  }
+  .explorer h1,
+  .explorer h2 {
+    font-size: 36px;
+    margin-bottom: 15px;
+  }
+  .explorer .switch {
+    margin-bottom: 12px;
+  }
+  .explorer header {
+    top: 12px;
+  }
+  .explorer footer {
+    bottom: 12px;
+  }
+}
+@media (max-height: 500px) {
+  .explorer header,
+  .explorer footer {
+    display: none;
+  }
+  .explorer .console {
+    max-height: 94dvh;
+  }
+}
