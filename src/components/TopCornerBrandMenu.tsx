@@ -57,6 +57,10 @@ export function TopCornerBrandMenu({ onOpenHelp, compact = false }: TopCornerBra
         >
           <MenuSection>
             <Header>站点信息</Header>
+            <MenuItem id="explore" href="/">
+              <OpenIn />
+              <Text>第一人称探索</Text>
+            </MenuItem>
             <MenuItem id="about" href="/about">
               <InfoCircle />
               <Text>关于项目与建模说明</Text>

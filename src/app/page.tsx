@@ -1,5 +1,5 @@
-import { MapWorkspace } from "@/components/MapWorkspace";
-
+import { Explorer } from "@/components/Explorer";
+import "./explorer.css";
 export default function HomePage() {
-  return <MapWorkspace />;
+  return <Explorer />;
 }

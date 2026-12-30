@@ -10,6 +10,9 @@
 /.next/
 /out/
 
+# Generated compressed scenes and diffuse lighting
+/public/world/
+
 # production
 /build
 

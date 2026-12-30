@@ -332,8 +332,14 @@ function injectWeatherSurfaceShader(
           float wetPorosity = mix(0.68, 0.52, upMask);
           diffuseColor.rgb *= mix(1.0, wetPorosity + 0.14 * cNoise.g, uWetness);
         }
-        float baseAO = smoothstep(0.0, 1.4, vCampusWorldPos.y);
-        diffuseColor.rgb *= mix(0.94 + 0.04 * cNoise.b, 1.0, baseAO);
+        // Stable world-space variation across tiles, facade joints and wall bases.
+        vec2 detailUV = vCampusWorldPos.xz + vCampusWorldPos.y * vec2(0.64, 0.83);
+        vec3 grain = texture2D(uPuddleNoise, detailUV * 0.38).rgb;
+        float baseAO = smoothstep(0.0, 0.76 + cNoise.r * 0.8, vCampusWorldPos.y);
+        float soil = (1.0 - baseAO) * (1.0 - upMask) * (0.14 + grain.r * 0.26);
+        diffuseColor.rgb *= 0.87 + 0.15 * cNoise.b + 0.095 * grain.g;
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.57,0.48,0.39), soil);
+        diffuseColor.rgb *= 1.0 - 0.17 * (1.0 - baseAO) * (1.0 - upMask);
         diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.94));
         if (uSnow > 0.01 && uSnowWeight > 0.01) {
           float snowMask = smoothstep(0.42, 0.78, vCampusWorldNorm.y + (cNoise.r - 0.5) * 0.25) * uSnow * uSnowWeight;
@@ -368,9 +374,11 @@ function injectFoliageShader(
   mat: THREE.MeshStandardMaterial,
   shared: GlobalShaderUniforms
 ): void {
-  mat.customProgramCacheKey = () => "campus_foliage_static_snow_v2";
+  mat.customProgramCacheKey = () => "campus_foliage_breeze_v3";
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uSnow = shared.uSnow;
+    shader.uniforms.uTime = shared.uTime;
+    shader.uniforms.uWindStrength = shared.uWindStrength;
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -378,8 +386,15 @@ function injectFoliageShader(
         /* glsl */ `
         #include <common>
         varying vec3 vFoliageWorldNorm;
+        uniform float uTime;
+        uniform float uWindStrength;
         `
-      )
+      ).replace("#include <begin_vertex>",`
+        #include <begin_vertex>
+        vec3 wp = (modelMatrix * vec4(position,1.)).xyz;
+        float wave = sin(uTime*1.4 + dot(wp.xz,vec2(.48,.67))) + .33*sin(uTime*3.8+wp.y*4.);
+        transformed.x += wave * smoothstep(.25,5.,wp.y) * .048 * uWindStrength / max(length(modelMatrix[0].xyz),.001);
+      `)
       .replace(
         "#include <worldpos_vertex>",
         /* glsl */ `
@@ -416,9 +431,9 @@ function createContextParallaxWindowMaterial(
 ): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     name: "Mat_Context_Window",
-    color: new THREE.Color(0x88a2bc),
-    roughness: 0.12,
-    metalness: 0.15,
+    color: new THREE.Color(0x435768),
+    roughness: 0.19,
+    metalness: 0.42,
     envMapIntensity: 1.25,
   });
 
@@ -484,6 +499,12 @@ function createContextParallaxWindowMaterial(
         vec2 atlasUv = (vec2(colIdx, rowIdx) + roomUv) * 0.25;
         vec3 roomCol = texture2D(uInteriorAtlas, atlasUv).rgb;
 
+        vec2 edge = min(localUv, 1.0-localUv);
+        vec2 frame = smoothstep(vec2(.012), vec2(.012)+fwidth(winCoord),edge);
+        float openPane = frame.x*frame.y*smoothstep(0.006,.006+fwidth(winCoord.x),abs(localUv.x-.5));
+        diffuseColor.rgb = mix(vec3(.045),diffuseColor.rgb*(.43+.4*rnd)+roomCol*.19,openPane);
+        roomCol *= openPane;
+
         float litThreshold = mix(0.95, 0.36, uNightFactor);
         float isLit = smoothstep(litThreshold, litThreshold + 0.08, rnd) * smoothstep(0.08, 0.65, uNightFactor);
         vec3 warmTint = mix(vec3(1.0, 0.78, 0.48), vec3(0.92, 0.94, 1.0), step(0.84, fract(rnd * 7.1)));
@@ -511,8 +532,8 @@ export class PBRMaterialSystem {
   private readonly usePhysicalShaders: boolean;
   public readonly sharedUniforms: GlobalShaderUniforms;
 
-  constructor(renderer: THREE.WebGLRenderer, quality: QualityTier) {
-    const hwMaxAniso = renderer.capabilities.getMaxAnisotropy();
+  constructor(renderer: THREE.WebGLRenderer | number, quality: QualityTier) {
+    const hwMaxAniso = typeof renderer === "number" ? renderer : renderer.capabilities.getMaxAnisotropy();
     const anisoCap =
       quality === "low" ? 1 : quality === "medium" ? 4 : quality === "high" ? 8 : hwMaxAniso;
     this.maxAnisotropy = Math.min(anisoCap, hwMaxAniso);
@@ -586,6 +607,7 @@ export class PBRMaterialSystem {
       }
 
       const stdOrig = orig as THREE.MeshStandardMaterial;
+      if (name === "Mat_YellowHatch") stdOrig.color.set("#ec9c32");
 
       // 1. Semantic photogrammetry PBR surfaces (strictly gated by quality tier)
       const pbrSpec = PBR_MATERIAL_MAP[name];

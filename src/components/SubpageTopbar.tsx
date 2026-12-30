@@ -16,7 +16,7 @@ export function SubpageTopbar({ activeRoute }: SubpageTopbarProps) {
         <div className="subpage-topbar-left">
           <LinkButton href="/" variant="secondary" fillStyle="outline" size="S">
             <ChevronLeft />
-            <Text>返回三维地图</Text>
+            <Text>返回校园探索</Text>
           </LinkButton>
 
           <Link href="/" className="subpage-brand">

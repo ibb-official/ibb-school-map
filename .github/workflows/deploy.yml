@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - 'src/**'
+      - 'scripts/prepare-world.ts'
+      - 'scripts/read-model.ts'
+      - 'scripts/detail.mjs'
       - 'public/**'
       - 'package.json'
       - 'package-lock.json'
